@@ -102,22 +102,22 @@ static void init_mmap(void) {
 }
 
 static void init_device() {
-  struct v4l2_fmtdesc fmtdesc = {0};
-  fmtdesc.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+  //struct v4l2_fmtdesc fmtdesc = {0};
+  //fmtdesc.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
 
   // Get the format with the largest index and use it
   /*while(0 == xioctl(fd, VIDIOC_ENUM_FMT, &fmtdesc)) {
     fmtdesc.index++;
   }*/
-  xioctl(fd, VIDIOC_ENUM_FMT, &fmtdesc);
-  printf("\nUsing format: %s\n", fmtdesc.description);
+  //xioctl(fd, VIDIOC_ENUM_FMT, &fmtdesc);
+  //printf("\nUsing format: %s\n", fmtdesc.description);
   
   struct v4l2_format fmt = {0};
   fmt.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
 
   fmt.fmt.pix.width = 640;
   fmt.fmt.pix.height = 480;
-  fmt.fmt.pix.pixelformat = fmtdesc.pixelformat;
+  fmt.fmt.pix.pixelformat = V4L2_PIX_FMT_YUYV;
   fmt.fmt.pix.field = V4L2_FIELD_NONE;
 
   if (-1 == xioctl(fd, VIDIOC_S_FMT, &fmt)) {
@@ -191,7 +191,7 @@ static void init_x264_encoder() {
 }
 
 #define FRAME_SIZE 640 *480 *2
-static void encode_frame(const void *pBuffer) {
+static void encode_frame(const void *pBuffer, int frame_num) {
     unsigned char *y_plane = pic_in.img.plane[0];  // Y plane
     unsigned char *u_plane = pic_in.img.plane[1];  // U plane
     unsigned char *v_plane = pic_in.img.plane[2];  // V plane
@@ -218,9 +218,11 @@ static void encode_frame(const void *pBuffer) {
             is_y = 1;
         }
     }
+	
+	int frame_index = 100 - frame_num;
 
     // Set PTS (presentation timestamp)
-    pic_in.i_pts = 0; // Or any other timestamp logic you want
+    pic_in.i_pts = frame_index; // In milliseconds, 30fps => every 33ms
 
     // Encode the frame with the x264 encoder
     int i_nal;
@@ -291,7 +293,7 @@ static void process_image(const void * pBuffer) {
 /**
  * Readout a frame from the buffers.
  */
-static int read_frame(void) {
+static int read_frame(unsigned int count) {
   struct v4l2_buffer buffer;
   memset(&buffer, 0, sizeof(buffer));
   buffer.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
@@ -314,7 +316,7 @@ static int read_frame(void) {
   assert(buffer.index < num_buffers);
 
   //process_image(buffers[buffer.index].start);
-  encode_frame(buffers[buffer.index].start);
+  encode_frame(buffers[buffer.index].start, count);
 
   // Enqueue the buffer again
   if (-1 == xioctl(fd, VIDIOC_QBUF, &buffer)) {
@@ -372,7 +374,7 @@ static void main_loop(void) {
         exit(EXIT_FAILURE);
       }
 
-      if (read_frame())
+      if (read_frame(count))
 	// Go to next iterartion of fhe while loop; 0 means no frame is ready in the outgoing queue.
 	break;
     }

@@ -191,7 +191,7 @@ static void init_x264_encoder() {
 }
 
 #define FRAME_SIZE 640 *480 *2
-static void encode_frame(const void *pBuffer, int frame_num) {
+static void encode_frame(const void *pBuffer) {
     unsigned char *y_plane = pic_in.img.plane[0];  // Y plane
     unsigned char *u_plane = pic_in.img.plane[1];  // U plane
     unsigned char *v_plane = pic_in.img.plane[2];  // V plane
@@ -218,11 +218,9 @@ static void encode_frame(const void *pBuffer, int frame_num) {
             is_y = 1;
         }
     }
-	
-	int frame_index = 100 - frame_num;
 
     // Set PTS (presentation timestamp)
-    pic_in.i_pts = frame_index; // In milliseconds, 30fps => every 33ms
+    pic_in.i_pts = 0; // Or any other timestamp logic you want
 
     // Encode the frame with the x264 encoder
     int i_nal;
@@ -293,7 +291,7 @@ static void process_image(const void * pBuffer) {
 /**
  * Readout a frame from the buffers.
  */
-static int read_frame(unsigned int count) {
+static int read_frame(void) {
   struct v4l2_buffer buffer;
   memset(&buffer, 0, sizeof(buffer));
   buffer.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
@@ -316,7 +314,7 @@ static int read_frame(unsigned int count) {
   assert(buffer.index < num_buffers);
 
   //process_image(buffers[buffer.index].start);
-  encode_frame(buffers[buffer.index].start, count);
+  encode_frame(buffers[buffer.index].start);
 
   // Enqueue the buffer again
   if (-1 == xioctl(fd, VIDIOC_QBUF, &buffer)) {
@@ -374,7 +372,7 @@ static void main_loop(void) {
         exit(EXIT_FAILURE);
       }
 
-      if (read_frame(count))
+      if (read_frame())
 	// Go to next iterartion of fhe while loop; 0 means no frame is ready in the outgoing queue.
 	break;
     }

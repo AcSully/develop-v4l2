@@ -1,5 +1,5 @@
 # Compiler and flags
-CC ?= gcc
+CC = arm-none-linux-gnueabihf-gcc
 CCFLAGS = -Wall -I./libs/x264/include
 CCFLAGS += -L./libs/x264/lib
 
